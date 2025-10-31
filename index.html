@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>LEVEL 0</title>
+  <style>
+    :root{--bg:#000;--neon:#00ff1a;--accent:#0aff6e;--hint:#ff3333;--text:#cfeef0}
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial}
+    html,body{height:100%;margin:0;background:#000;color:var(--text)}
+    .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:40px}
+    .panel{width:780px;max-width:96%;text-align:center}
+    h1{color:var(--neon);letter-spacing:1px;margin:0 0 14px;font-size:28px}
+    .level-badge{color:#0f0;font-weight:700;margin-bottom:18px}
+
+    .input-row{display:flex;gap:12px;justify-content:center;align-items:center}
+    .answer-input{width:520px;padding:14px;border-radius:8px;border:2px solid rgba(0,255,26,0.12);background:transparent;color:var(--text);outline:none;font-size:16px;text-align:left}
+    .answer-input::placeholder{color:rgba(207,238,240,0.35)}
+    .submit-btn{padding:12px 18px;border-radius:8px;border:none;background:var(--neon);cursor:pointer;font-weight:700}
+
+    .hint{color:var(--hint);margin-top:18px;font-family:monospace;white-space:pre-wrap}
+    .clue{color:#9fb5d8;margin-top:8px;font-size:13px}
+
+    .center-box{display:flex;flex-direction:column;align-items:center}
+
+    .spacer{height:220px}
+
+    #dt-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.95);z-index:9999;display:none;align-items:center;justify-content:center;flex-direction:column;color:#fff}
+    #dt-overlay h2{margin:0 0 8px;font-size:20px}
+    #dt-overlay p{margin:0 0 12px;color:#e2e8f0}
+    #dt-overlay button{padding:10px 14px;border-radius:8px;border:none;background:rgba(255,255,255,0.06);color:#fff}
+
+    .success{color:#00ff9a;font-weight:700;margin-top:14px}
+
+    @media (max-width:640px){.input-row{flex-direction:column}.answer-input{width:92%}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="panel">
+      <div class="spacer"></div>
+      <h1>LEVEL 1</h1>
+      <div class="level-badge" id="level-badge">Level 1 </div>
+
+      <div class="center-box">
+        <div class="input-row">
+          <input id="answer" class="answer-input" placeholder="Enter answer here..." autocomplete="off" spellcheck="false" />
+          <button id="submit" class="submit-btn">Submit</button>
+        </div>
+
+        <div class="hint" id="hint">mayBE the Answer is not hERe.. somewhere else? other? find it before it's too late. Goodluck! :)</div>
+        <div class="clue" id="clue"></div>
+        <div class="success" id="success" aria-live="polite"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <div id="dt-overlay" role="dialog" aria-hidden="true">
+    <h2>Developer tools detected</h2>
+    <p>To keep the riddles fair, page content is paused while devtools are open. Close devtools to continue.</p>
+    <button id="dt-close">Dismiss</button>
+  </div>
+
+  <script>
+    const LEVELS = [
+      {
+        prompt: "mayBE the Answer is not heRe.. somewhere else? other? find it before itS too late. Goodluck! :)",
+        enc: ["QkdT"] // BGS
+      },
+      {
+        prompt: "Level 2. Something hidden? its all connected from your first answer.",
+        enc: ["YmVn"] // beg
+      },
+      {
+        prompt: "NO CLUES this time. just think back to where it all started.",
+        enc: ["cXVpZXQ="] // quiet
+      }
+    ];
+
+    const levelBadge = document.getElementById('level-badge');
+    const hintEl = document.getElementById('hint');
+    const clueEl = document.getElementById('clue');
+    const successEl = document.getElementById('success');
+    const input = document.getElementById('answer');
+    const submit = document.getElementById('submit');
+
+    let level = parseInt(localStorage.getItem('riddle-level')||'0',10);
+    if(level < 0 || level >= LEVELS.length) level = 0;
+
+    function decodeAnswer(encParts){
+      try { return atob(encParts.join('')).trim().toLowerCase(); }
+      catch { return encParts.join('').toLowerCase(); }
+    }
+
+    function showLevel(){
+      levelBadge.textContent = `Level ${level+1} / ${LEVELS.length}`;
+      hintEl.textContent = LEVELS[level].prompt;
+      clueEl.textContent = "";
+      successEl.textContent = "";
+      input.value = '';
+      input.focus();
+    }
+
+    function showClueForWrong(){
+      clueEl.textContent = "mayBE the Answer is not hERe.. somewhere else? other? find it before it's too late.";
+    }
+
+    submit.addEventListener('click', ()=> handleAttempt(input.value));
+    input.addEventListener('keydown', e => { if(e.key === 'Enter') handleAttempt(input.value); });
+
+    function handleAttempt(raw){
+      const attempt = (raw||'').trim().toLowerCase();
+      if(!attempt){ clueEl.textContent = 'Type something first.'; return; }
+      const correct = decodeAnswer(LEVELS[level].enc);
+      if(attempt === correct){
+        successEl.textContent = 'Correct — proceeding to next level...';
+        setTimeout(()=>{
+          level++;
+          if(level >= LEVELS.length){
+            localStorage.setItem('riddle-level', String(LEVELS.length));
+            showWinScreen();
+          } else {
+            localStorage.setItem('riddle-level', String(level));
+            showLevel();
+          }
+        }, 750);
+      } else {
+        successEl.textContent = '';
+        showClueForWrong();
+      }
+    }
+
+    function showWinScreen(){
+      levelBadge.textContent = `Completed`;
+      hintEl.textContent = `You solved all ${LEVELS.length} problems.`;
+      clueEl.textContent = '';
+      successEl.textContent = '🎉 Congratulations — vault unlocked!';
+      input.style.display = 'none'; submit.style.display = 'none';
+    }
+
+    if(localStorage.getItem('riddle-level') && parseInt(localStorage.getItem('riddle-level'),10) >= LEVELS.length){
+      level = LEVELS.length;
+      showWinScreen();
+    } else {
+      showLevel();
+    }
+
+    document.addEventListener('contextmenu', e=> e.preventDefault());
+    document.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      if(e.key === 'F12' || (e.ctrlKey && ['u','s'].includes(k)) || (e.ctrlKey && e.shiftKey && ['i','j','c'].includes(k))) e.preventDefault();
+    });
+
+    const overlay = document.getElementById('dt-overlay');
+    const dtClose = document.getElementById('dt-close');
+    dtClose.addEventListener('click', ()=>{ overlay.style.display='none'; overlay.setAttribute('aria-hidden','true'); });
+
+    (function detectDevtools(){
+      let wasOpen = false;
+      function check(){
+        const threshold = 160;
+        const widthDiff = Math.abs(window.outerWidth - window.innerWidth);
+        const heightDiff = Math.abs(window.outerHeight - window.innerHeight);
+        const open = (widthDiff > threshold) || (heightDiff > threshold);
+        if(open && !wasOpen){ overlay.style.display='flex'; overlay.setAttribute('aria-hidden','false'); }
+        if(!open && wasOpen){ overlay.style.display='none'; overlay.setAttribute('aria-hidden','true'); }
+        wasOpen = open;
+      }
+      setInterval(()=>{
+        try{ check(); const start = performance.now(); debugger; const took = performance.now() - start; if(took > 120 && !wasOpen){ overlay.style.display='flex'; overlay.setAttribute('aria-hidden','false'); wasOpen=true; } }catch(e){}
+      }, 800);
+    })();
+  </script>
+</body>
+</html>
